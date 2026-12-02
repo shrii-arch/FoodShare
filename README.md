@@ -1,2 +1,0 @@
-# FoodShare
-Food Donation Platform

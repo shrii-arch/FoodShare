@@ -1,0 +1,206 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FoodShare | Authentication</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="auth.css">
+</head>
+
+<body>
+
+    <header class="auth-header">
+        <a href="index.html" class="logo">
+            <span class="logo-icon">F</span>
+            <span>Food<span>Share</span></span>
+        </a>
+
+        <a href="index.html" class="back-link">← Back to Home</a>
+    </header>
+
+    <main class="auth-container">
+
+        <section class="auth-intro">
+            <span class="eyebrow">WELCOME TO FOODSHARE</span>
+
+            <h1>
+                Good food.<br>
+                <span>Greater purpose.</span>
+            </h1>
+
+            <p>
+                Join our community of food donors and organisations.
+                Together, we can reduce food waste and make a difference.
+            </p>
+
+            <div class="intro-feature">
+                <span>✓</span> Connect with your community
+            </div>
+
+            <div class="intro-feature">
+                <span>✓</span> Make food sharing easier
+            </div>
+
+            <div class="intro-feature">
+                <span>✓</span> Track your donations
+            </div>
+        </section>
+
+
+        <section class="auth-card">
+
+            <div class="form-heading">
+                <h2 id="form-title">Welcome Back!</h2>
+                <p id="form-subtitle">Login to your FoodShare account.</p>
+            </div>
+
+            <!-- FORM MODE -->
+            <div class="mode-switch">
+                <button type="button" class="mode-btn active"
+                        id="login-mode">
+                    Login
+                </button>
+
+                <button type="button" class="mode-btn"
+                        id="register-mode">
+                    Register
+                </button>
+            </div>
+
+
+            <form id="auth-form" novalidate>
+
+                <!-- ROLE -->
+                <div class="form-group">
+                    <label for="user-role">I am joining as</label>
+
+                    <select id="user-role" required>
+                        <option value="donor">Food Donor</option>
+                        <option value="ngo">Organisation / NGO</option>
+                    </select>
+                </div>
+
+
+                <!-- NAME -->
+                <div class="form-group hidden" id="name-group">
+                    <label for="full-name">Full Name</label>
+
+                    <input type="text"
+                           id="full-name"
+                           placeholder="Enter your full name">
+                </div>
+
+
+                <!-- ORGANISATION NAME -->
+                <div class="form-group hidden" id="organisation-group">
+                    <label for="organisation-name">
+                        Organisation Name
+                    </label>
+
+                    <input type="text"
+                           id="organisation-name"
+                           placeholder="Enter organisation name">
+                </div>
+
+
+                <!-- EMAIL -->
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+
+                    <input type="email"
+                           id="email"
+                           placeholder="example@email.com"
+                           autocomplete="email"
+                           required>
+                </div>
+
+
+                <!-- PHONE -->
+                <div class="form-group hidden" id="phone-group">
+                    <label for="phone">Phone Number</label>
+
+                    <input type="tel"
+                           id="phone"
+                           placeholder="Enter 10-digit phone number"
+                           maxlength="10">
+                </div>
+
+
+                <!-- PASSWORD -->
+                <div class="form-group">
+                    <label for="password">Password</label>
+
+                    <div class="password-wrapper">
+                        <input type="password"
+                               id="password"
+                               placeholder="Enter your password"
+                               autocomplete="current-password"
+                               required>
+
+                        <button type="button"
+                                class="toggle-password"
+                                data-target="password">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+
+                <!-- CONFIRM PASSWORD -->
+                <div class="form-group hidden" id="confirm-group">
+                    <label for="confirm-password">
+                        Confirm Password
+                    </label>
+
+                    <div class="password-wrapper">
+                        <input type="password"
+                               id="confirm-password"
+                               placeholder="Re-enter your password"
+                               autocomplete="new-password">
+
+                        <button type="button"
+                                class="toggle-password"
+                                data-target="confirm-password">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+
+                <div class="forgot-password" id="forgot-password">
+                    <a href="#" id="forgot-link">Forgot password?</a>
+                </div>
+
+
+                <button type="submit" class="submit-btn" id="submit-btn">
+                    Login to FoodShare →
+                </button>
+
+                <p id="form-message" class="form-message"
+                   role="status" aria-live="polite"></p>
+
+            </form>
+
+
+            <div class="form-footer">
+                By continuing, you agree to use FoodShare responsibly.
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <script src="auth.js"></script>
+
+</body>
+</html>

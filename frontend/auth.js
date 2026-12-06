@@ -136,9 +136,15 @@ function showMessage(message, type) {
 }
 
 
-authForm.addEventListener("submit", function(event) {
+
+let isSubmitting = false;
+
+authForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
+
+    // Prevent multiple submissions
+    if (isSubmitting) return;
 
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
@@ -197,22 +203,45 @@ authForm.addEventListener("submit", function(event) {
             showMessage("Passwords do not match.", "error");
             return;
         }
+    }
+
+    // Start submission UI
+    isSubmitting = true;
+
+    const originalText = submitBtn.textContent;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = currentMode === "register"
+        ? "Creating account..."
+        : "Logging in...";
+
+    submitBtn.setAttribute("aria-busy", "true");
+
+    try {
+
+        // Temporary demo delay until backend integration
+        await new Promise(resolve => setTimeout(resolve, 800));
 
         showMessage(
-            "Registration form validated! Backend integration is pending.",
+            currentMode === "register"
+                ? "Form validated! Backend integration is pending."
+                : "Form validated! Backend integration is pending.",
             "success"
         );
 
-    } else {
+    } finally {
 
-        showMessage(
-            "Login form validated! Backend integration is pending.",
-            "success"
-        );
+        // Restore button
+        isSubmitting = false;
 
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+
+        submitBtn.removeAttribute("aria-busy");
     }
 
 });
+
 
 
 // ======================================

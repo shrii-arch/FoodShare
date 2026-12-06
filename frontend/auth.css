@@ -367,6 +367,16 @@ button, input, select {
     transform: translateY(-2px);
 }
 
+.submit-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.submit-btn:disabled:hover {
+    background: var(--primary);
+}
+
 
 /* ==============================
    MESSAGES AND FOOTER

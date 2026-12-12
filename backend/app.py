@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 import mysql.connector
 import os
-
+from datetime import datetime
 load_dotenv()
 
 app = Flask(__name__)
@@ -287,6 +287,755 @@ def protected():
         "user_id": current_user_id
     }), 200
 
+# CREATE FOOD LISTING API
+@app.route("/food-listings", methods=["POST"])
+@role_required("RESTAURANT")
+def create_food_listing():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Please provide food details"}), 400
+
+    required_fields = [
+        "food_name",
+        "quantity",
+        "unit",
+        "expiry_time",
+        "pickup_address"
+    ]
+
+    for field in required_fields:
+        if data.get(field) is None or data.get(field) == "":
+            return jsonify({"error": f"{field} is required"}), 400
+
+    try:
+        quantity = float(data["quantity"])
+
+        if quantity <= 0:
+            return jsonify({"error": "Quantity must be greater than zero"}), 400
+
+        expiry_time = datetime.strptime(
+            data["expiry_time"], "%Y-%m-%d %H:%M:%S"
+        )
+
+        preparation_time = None
+
+        if data.get("preparation_time"):
+            preparation_time = datetime.strptime(
+                data["preparation_time"], "%Y-%m-%d %H:%M:%S"
+            )
+
+        if expiry_time <= datetime.now():
+            return jsonify({"error": "Expiry time must be in the future"}), 400
+
+    except (ValueError, TypeError):
+        return jsonify({"error": "Please provide valid quantity and date formats"}), 400
+
+    current_user_id = get_jwt_identity()
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute(
+            "SELECT restaurant_id FROM restaurants WHERE user_id = %s",
+            (current_user_id,)
+        )
+
+        restaurant = cursor.fetchone()
+
+        if not restaurant:
+            return jsonify({"error": "Restaurant profile not found"}), 404
+
+        restaurant_id = restaurant["restaurant_id"]
+
+        sql = """
+            INSERT INTO food_listings
+            (
+                restaurant_id,
+                food_name,
+                food_description,
+                food_category,
+                quantity,
+                unit,
+                preparation_time,
+                expiry_time,
+                pickup_address
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
+
+        cursor.execute(sql, (
+            restaurant_id,
+            data["food_name"].strip(),
+            data.get("food_description"),
+            data.get("food_category"),
+            quantity,
+            data["unit"].strip(),
+            preparation_time,
+            expiry_time,
+            data["pickup_address"].strip()
+        ))
+
+        food_id = cursor.lastrowid
+        db.commit()
+
+        return jsonify({
+            "message": "Food listing created successfully!",
+            "food_id": food_id
+        }), 201
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Food listing error:", e)
+
+        return jsonify({
+            "error": "Unable to create food listing"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+# VIEW AVAILABLE FOOD LISTINGS API
+@app.route("/food-listings", methods=["GET"])
+@role_required("NGO")
+def get_food_listings():
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        sql = """
+            SELECT
+                food_id,
+                restaurant_id,
+                food_name,
+                food_description,
+                food_category,
+                quantity,
+                unit,
+                preparation_time,
+                expiry_time,
+                pickup_address,
+                created_at
+            FROM food_listings
+            WHERE food_status = 'Available'
+            ORDER BY created_at DESC
+        """
+
+        cursor.execute(sql)
+        listings = cursor.fetchall()
+
+        return jsonify({
+            "message": "Available food listings retrieved successfully!",
+            "total_listings": len(listings),
+            "food_listings": listings
+        }), 200
+
+    except Exception as e:
+        print("Get food listings error:", e)
+
+        return jsonify({
+            "error": "Unable to retrieve food listings"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+# VIEW RESTAURANT'S OWN FOOD LISTINGS API
+@app.route("/restaurant/food-listings", methods=["GET"])
+@role_required("RESTAURANT")
+def get_restaurant_food_listings():
+
+    current_user_id = get_jwt_identity()
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        sql = """
+            SELECT
+                f.food_id,
+                f.food_name,
+                f.food_description,
+                f.food_category,
+                f.quantity,
+                f.unit,
+                f.preparation_time,
+                f.expiry_time,
+                f.pickup_address,
+                f.food_status,
+                f.created_at
+            FROM food_listings f
+            JOIN restaurants r
+                ON f.restaurant_id = r.restaurant_id
+            WHERE r.user_id = %s
+            ORDER BY f.created_at DESC
+        """
+
+        cursor.execute(sql, (current_user_id,))
+        listings = cursor.fetchall()
+
+        return jsonify({
+            "message": "Restaurant food listings retrieved successfully!",
+            "total_listings": len(listings),
+            "food_listings": listings
+        }), 200
+
+    except Exception as e:
+        print("Restaurant food listings error:", e)
+
+        return jsonify({
+            "error": "Unable to retrieve restaurant food listings"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+# UPDATE FOOD LISTING API
+@app.route("/food-listings/<int:food_id>", methods=["PUT"])
+@role_required("RESTAURANT")
+def update_food_listing(food_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or not data:
+        return jsonify({"error": "Please provide food details"}), 400
+
+    allowed_fields = [
+        "food_name",
+        "food_description",
+        "food_category",
+        "quantity",
+        "unit",
+        "preparation_time",
+        "expiry_time",
+        "pickup_address"
+    ]
+
+    for field in data:
+        if field not in allowed_fields:
+            return jsonify({"error": f"Invalid field: {field}"}), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        current_user_id = get_jwt_identity()
+
+        cursor.execute("""
+            SELECT f.food_id
+            FROM food_listings f
+            JOIN restaurants r ON f.restaurant_id = r.restaurant_id
+            WHERE f.food_id = %s
+            AND r.user_id = %s
+            AND f.food_status = 'Available'
+        """, (food_id, current_user_id))
+
+        listing = cursor.fetchone()
+
+        if not listing:
+            return jsonify({
+                "error": "Food listing not found or cannot be updated"
+            }), 404
+
+        updates = []
+        values = []
+
+        for field, value in data.items():
+
+            if field in ["food_name", "unit", "pickup_address"]:
+                if not isinstance(value, str) or not value.strip():
+                    return jsonify({"error": f"{field} cannot be empty"}), 400
+                value = value.strip()
+
+            if field == "quantity":
+                try:
+                    value = float(value)
+                    if value <= 0:
+                        return jsonify({"error": "Quantity must be greater than zero"}), 400
+                except (ValueError, TypeError):
+                    return jsonify({"error": "Invalid quantity"}), 400
+
+            if field in ["expiry_time", "preparation_time"]:
+                if value == "" and field == "preparation_time":
+                    value = None
+                elif value is not None:
+                    try:
+                        value = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+                    except (ValueError, TypeError):
+                        return jsonify({"error": f"Invalid {field} format"}), 400
+
+            updates.append(f"{field} = %s")
+            values.append(value)
+
+        if "expiry_time" in data:
+            if datetime.strptime(data["expiry_time"], "%Y-%m-%d %H:%M:%S") <= datetime.now():
+                return jsonify({"error": "Expiry time must be in the future"}), 400
+
+        values.append(food_id)
+
+        sql = f"""
+            UPDATE food_listings
+            SET {', '.join(updates)}
+            WHERE food_id = %s
+        """
+
+        cursor.execute(sql, tuple(values))
+        db.commit()
+
+        return jsonify({
+            "message": "Food listing updated successfully!",
+            "food_id": food_id
+        }), 200
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Update food listing error:", e)
+
+        return jsonify({
+            "error": "Unable to update food listing"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+# DELETE FOOD LISTING API
+@app.route("/food-listings/<int:food_id>", methods=["DELETE"])
+@role_required("RESTAURANT")
+def delete_food_listing(food_id):
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        current_user_id = get_jwt_identity()
+
+        cursor.execute("""
+            SELECT f.food_id
+            FROM food_listings f
+            JOIN restaurants r
+                ON f.restaurant_id = r.restaurant_id
+            WHERE f.food_id = %s
+            AND r.user_id = %s
+            AND f.food_status = 'Available'
+        """, (food_id, current_user_id))
+
+        listing = cursor.fetchone()
+
+        if not listing:
+            return jsonify({
+                "error": "Food listing not found or cannot be deleted"
+            }), 404
+
+        cursor.execute("""
+            DELETE FROM food_listings
+            WHERE food_id = %s
+        """, (food_id,))
+
+        db.commit()
+
+        return jsonify({
+            "message": "Food listing deleted successfully!",
+            "food_id": food_id
+        }), 200
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Delete food listing error:", e)
+
+        return jsonify({
+            "error": "Unable to delete food listing"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+
+# CREATE NGO DONATION REQUEST API
+@app.route("/donation-requests", methods=["POST"])
+@role_required("NGO")
+def create_donation_request():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Please provide request details"}), 400
+
+    food_id = data.get("food_id")
+    requested_quantity = data.get("requested_quantity")
+    request_message = data.get("request_message")
+
+    if food_id is None or requested_quantity is None:
+        return jsonify({
+            "error": "Food ID and requested quantity are required"
+        }), 400
+
+    try:
+        food_id = int(food_id)
+        requested_quantity = float(requested_quantity)
+
+        if food_id <= 0 or requested_quantity <= 0:
+            return jsonify({
+                "error": "Food ID and quantity must be greater than zero"
+            }), 400
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "Please provide valid food ID and quantity"
+        }), 400
+
+    if request_message is not None and not isinstance(request_message, str):
+        return jsonify({"error": "Invalid request message"}), 400
+
+    current_user_id = get_jwt_identity()
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        # Check NGO verification
+        cursor.execute("""
+            SELECT ngo_id
+            FROM ngos
+            WHERE user_id = %s
+            AND verification_status = 'Verified'
+        """, (current_user_id,))
+
+        ngo = cursor.fetchone()
+
+        if not ngo:
+            return jsonify({
+                "error": "Only verified NGOs can request food"
+            }), 403
+
+        # Check food availability and quantity
+        cursor.execute("""
+            SELECT food_id, quantity
+            FROM food_listings
+            WHERE food_id = %s
+            AND food_status = 'Available'
+        """, (food_id,))
+
+        food = cursor.fetchone()
+
+        if not food:
+            return jsonify({
+                "error": "Food listing not found or unavailable"
+            }), 404
+
+        if requested_quantity > float(food["quantity"]):
+            return jsonify({
+                "error": "Requested quantity exceeds available quantity"
+            }), 400
+
+        # Create donation request
+        cursor.execute("""
+            INSERT INTO donation_requests
+            (food_id, ngo_id, requested_quantity, request_message)
+            VALUES (%s, %s, %s, %s)
+        """, (
+            food_id,
+            ngo["ngo_id"],
+            requested_quantity,
+            request_message
+        ))
+
+        request_id = cursor.lastrowid
+        db.commit()
+
+        return jsonify({
+            "message": "Donation request created successfully!",
+            "request_id": request_id,
+            "food_id": food_id,
+            "requested_quantity": requested_quantity,
+            "request_status": "Pending"
+        }), 201
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Donation request error:", e)
+
+        return jsonify({
+            "error": "Unable to create donation request"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+@app.route("/ngo/donation-requests", methods=["GET"])
+@role_required("NGO")
+def get_ngo_donation_requests():
+    current_user_id = get_jwt_identity()
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute(
+            "SELECT ngo_id FROM ngos WHERE user_id = %s",
+            (current_user_id,)
+        )
+        ngo = cursor.fetchone()
+
+        if not ngo:
+            return jsonify({"error": "NGO profile not found"}), 404
+
+        ngo_id = ngo["ngo_id"]
+
+        cursor.execute("""
+            SELECT
+                dr.request_id,
+                dr.food_id,
+                fl.food_name,
+                dr.requested_quantity,
+                dr.request_message,
+                dr.request_status,
+                dr.requested_at
+            FROM donation_requests dr
+            JOIN food_listings fl ON dr.food_id = fl.food_id
+            WHERE dr.ngo_id = %s
+            ORDER BY dr.requested_at DESC
+        """, (ngo_id,))
+
+        requests = cursor.fetchall()
+
+        return jsonify({
+            "requests": requests
+        }), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/ngo/donation-requests/<int:request_id>", methods=["PUT"])
+@role_required("NGO")
+def cancel_donation_request(request_id):
+    current_user_id = get_jwt_identity()
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute(
+            "SELECT ngo_id FROM ngos WHERE user_id = %s",
+            (current_user_id,)
+        )
+        ngo = cursor.fetchone()
+
+        if not ngo:
+            return jsonify({"error": "NGO profile not found"}), 404
+
+        cursor.execute("""
+            SELECT request_status
+            FROM donation_requests
+            WHERE request_id = %s AND ngo_id = %s
+        """, (request_id, ngo["ngo_id"]))
+
+        donation_request = cursor.fetchone()
+
+        if not donation_request:
+            return jsonify({"error": "Request not found"}), 404
+
+        if donation_request["request_status"] != "Pending":
+            return jsonify({
+                "error": "Only pending requests can be cancelled"
+            }), 400
+
+        cursor.execute("""
+            UPDATE donation_requests
+            SET request_status = 'Cancelled'
+            WHERE request_id = %s AND ngo_id = %s
+        """, (request_id, ngo["ngo_id"]))
+
+        connection.commit()
+
+        return jsonify({
+            "message": "Donation request cancelled successfully"
+        }), 200
+
+    except Exception as e:
+        connection.rollback()
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/restaurant/donation-requests", methods=["GET"])
+@role_required("RESTAURANT")
+def get_restaurant_donation_requests():
+    current_user_id = get_jwt_identity()
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute(
+            "SELECT restaurant_id FROM restaurants WHERE user_id = %s",
+            (current_user_id,)
+        )
+        restaurant = cursor.fetchone()
+
+        if not restaurant:
+            return jsonify({"error": "Restaurant profile not found"}), 404
+
+        restaurant_id = restaurant["restaurant_id"]
+
+        cursor.execute("""
+            SELECT
+                dr.request_id,
+                dr.food_id,
+                fl.food_name,
+                n.ngo_name,
+                dr.requested_quantity,
+                dr.request_message,
+                dr.request_status,
+                dr.requested_at
+            FROM donation_requests dr
+            JOIN food_listings fl ON dr.food_id = fl.food_id
+            JOIN ngos n ON dr.ngo_id = n.ngo_id
+            WHERE fl.restaurant_id = %s
+            ORDER BY dr.requested_at DESC
+        """, (restaurant_id,))
+
+        requests = cursor.fetchall()
+
+        return jsonify({"requests": requests}), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/restaurant/donation-requests/<int:request_id>", methods=["PUT"])
+@role_required("RESTAURANT")
+def update_donation_request(request_id):
+    current_user_id = get_jwt_identity()
+    data = request.get_json()
+
+    if not isinstance(data, dict) or data.get("status") not in ["Accepted", "Rejected"]:
+        return jsonify({
+            "error": "Status must be Accepted or Rejected"
+        }), 400
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute(
+            "SELECT restaurant_id FROM restaurants WHERE user_id = %s",
+            (current_user_id,)
+        )
+        restaurant = cursor.fetchone()
+
+        if not restaurant:
+            return jsonify({"error": "Restaurant profile not found"}), 404
+
+        cursor.execute("""
+            SELECT dr.request_id, dr.food_id, dr.requested_quantity,
+                   dr.request_status, fl.quantity, fl.food_status
+            FROM donation_requests dr
+            JOIN food_listings fl ON dr.food_id = fl.food_id
+            WHERE dr.request_id = %s
+              AND fl.restaurant_id = %s
+            FOR UPDATE
+        """, (request_id, restaurant["restaurant_id"]))
+
+        donation_request = cursor.fetchone()
+
+        if not donation_request:
+            return jsonify({"error": "Request not found"}), 404
+
+        if donation_request["request_status"] != "Pending":
+            return jsonify({"error": "Only pending requests can be updated"}), 400
+
+        new_status = data["status"]
+
+        if new_status == "Accepted":
+            if donation_request["food_status"] != "Available":
+                return jsonify({"error": "Food is not available"}), 400
+
+            if donation_request["requested_quantity"] > donation_request["quantity"]:
+                return jsonify({"error": "Insufficient food quantity"}), 400
+
+            cursor.execute("""
+                UPDATE food_listings
+                SET food_status = 'Reserved'
+                WHERE food_id = %s
+            """, (donation_request["food_id"],))
+
+            cursor.execute("""
+                INSERT INTO donations (request_id)
+                VALUES (%s)
+            """, (request_id,))
+
+        cursor.execute("""
+            UPDATE donation_requests
+            SET request_status = %s
+            WHERE request_id = %s
+        """, (new_status, request_id))
+
+        connection.commit()
+
+        return jsonify({
+            "message": f"Donation request {new_status.lower()} successfully"
+        }), 200
+
+    except Exception as e:
+        connection.rollback()
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+        connection.close()
 
 if __name__ == "__main__":
     app.run(debug=True)

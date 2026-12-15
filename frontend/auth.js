@@ -103,8 +103,10 @@ function setMode(mode) {
 function updateOrganisationField() {
 
     const isNGO = userRole.value === "ngo";
+    const isDonor = userRole.value === "donor";
     const isRegister = currentMode === "register";
 
+    // NGO organisation name
     organisationGroup.classList.toggle(
         "hidden",
         !(isNGO && isRegister)
@@ -112,10 +114,21 @@ function updateOrganisationField() {
 
     document.getElementById("organisation-name").required =
         isNGO && isRegister;
+
+    // Restaurant name
+    restaurantGroup.classList.toggle(
+        "hidden",
+        !(isDonor && isRegister)
+    );
+
+    document.getElementById("restaurant-name").required =
+        isDonor && isRegister;
 }
 
-userRole.addEventListener("change", updateOrganisationField);
-
+userRole.addEventListener("change", () => {
+    updateOrganisationField();
+    setMode(currentMode);
+});
 
 // ======================================
 // 4. SHOW / HIDE PASSWORD
@@ -155,11 +168,11 @@ function showMessage(message, type) {
 
 let isSubmitting = false;
 
+
 authForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    // Prevent multiple submissions
     if (isSubmitting) return;
 
     const email = document.getElementById("email").value.trim();
@@ -173,6 +186,19 @@ authForm.addEventListener("submit", async function(event) {
 
     const organisation =
         document.getElementById("organisation-name").value.trim();
+
+    const restaurantName =
+        document.getElementById("restaurant-name").value.trim();
+
+    const address =
+        document.getElementById("address").value.trim();
+
+    const city =
+        document.getElementById("city").value.trim();
+
+    const isRegister = currentMode === "register";
+    const isNGO = userRole.value === "ngo";
+    const isDonor = userRole.value === "donor";
 
     // Email validation
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -192,7 +218,7 @@ authForm.addEventListener("submit", async function(event) {
     }
 
     // Registration validation
-    if (currentMode === "register") {
+    if (isRegister) {
 
         if (name.length < 2) {
             showMessage("Please enter your full name.", "error");
@@ -207,9 +233,25 @@ authForm.addEventListener("submit", async function(event) {
             return;
         }
 
-        if (userRole.value === "ngo" && !organisation) {
+        if (!address || !city) {
+            showMessage(
+                "Please enter your address and city.",
+                "error"
+            );
+            return;
+        }
+
+        if (isNGO && !organisation) {
             showMessage(
                 "Please enter your organisation name.",
+                "error"
+            );
+            return;
+        }
+
+        if (isDonor && !restaurantName) {
+            showMessage(
+                "Please enter your restaurant name.",
                 "error"
             );
             return;
@@ -221,88 +263,130 @@ authForm.addEventListener("submit", async function(event) {
         }
     }
 
-    // Start submission UI
+    // Start submission
     isSubmitting = true;
 
     const originalText = submitBtn.textContent;
 
     submitBtn.disabled = true;
-    submitBtn.textContent = currentMode === "register"
+    submitBtn.textContent = isRegister
         ? "Creating account..."
         : "Logging in...";
 
     submitBtn.setAttribute("aria-busy", "true");
 
-    
-try {
+    try {
 
-    // Registration integration will be done separately
-    if (currentMode === "register") {
+        if (isRegister) {
 
-        showMessage(
-            "Registration integration is our next step.",
-            "success"
-        );
+            // Select the correct backend registration endpoint
+            const endpoint = isDonor
+                ? "/register/restaurant"
+                : "/register/ngo";
 
-    } else {
-
-        // Send login details to Flask
-        const response = await fetch(`${API_BASE_URL}/login`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
+            // Prepare registration data
+            const registrationData = {
+                name: name,
                 email: email,
-                password: password
-            })
-        });
+                password: password,
+                phone: phone,
+                address: address,
+                city: city
+            };
 
-        const data = await response.json();
+            if (isDonor) {
+                registrationData.restaurant_name = restaurantName;
+            } else {
+                registrationData.ngo_name = organisation;
+            }
 
-        // Handle login errors
-        if (!response.ok) {
-            showMessage(
-                data.message || "Login failed. Please check your credentials.",
-                "error"
+            // Send registration request
+            const response = await fetch(
+                `${API_BASE_URL}${endpoint}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(registrationData)
+                }
             );
-            return;
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                showMessage(
+                    data.error || data.message || "Registration failed.",
+                    "error"
+                );
+                return;
+            }
+
+            showMessage(
+                data.message || "Registration successful! Please log in.",
+                "success"
+            );
+
+        } else {
+
+            // Existing login API
+            const response = await fetch(`${API_BASE_URL}/login`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    email: email,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                showMessage(
+                    data.error || data.message ||
+                    "Login failed. Please check your credentials.",
+                    "error"
+                );
+                return;
+            }
+
+            if (!data.access_token) {
+                showMessage(
+                    "Login response did not contain an access token.",
+                    "error"
+                );
+                return;
+            }
+
+            sessionStorage.setItem("access_token", data.access_token);
+            sessionStorage.setItem("user", JSON.stringify(data.user));
+
+            showMessage(
+                "Login successful! You are now authenticated.",
+                "success"
+            );
         }
 
-        // Check whether the backend returned a token
-        if (!data.access_token) {
-            showMessage("Login response did not contain an access token.", "error");
-            return;
-        }
+    } catch (error) {
 
-        // Save login information for this browser session
-        sessionStorage.setItem("access_token", data.access_token);
-        sessionStorage.setItem("user", JSON.stringify(data.user));
+        console.error("Authentication error:", error);
 
         showMessage(
-            "Login successful! You are now authenticated.",
-            "success"
+            "Unable to connect to the server. Please try again.",
+            "error"
         );
+
+    } finally {
+
+        isSubmitting = false;
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+
+        submitBtn.removeAttribute("aria-busy");
     }
-
-} catch (error) {
-
-    console.error("Authentication error:", error);
-
-    showMessage(
-        "Unable to connect to the server. Please try again.",
-        "error"
-    );
-
-} finally {
-
-    isSubmitting = false;
-
-    submitBtn.disabled = false;
-    submitBtn.textContent = originalText;
-
-    submitBtn.removeAttribute("aria-busy");
-}
 
 });
 

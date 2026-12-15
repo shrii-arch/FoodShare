@@ -1,4 +1,4 @@
-
+from flask_cors import CORS
 from flask import Flask, jsonify, request
 from flask_jwt_extended import (
     JWTManager,
@@ -16,6 +16,7 @@ from datetime import datetime
 load_dotenv()
 
 app = Flask(__name__)
+CORS(app, origins=["http://127.0.0.1:5500"])
 
 # JWT Configuration
 app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET_KEY")
@@ -277,16 +278,143 @@ def admin_only():
     return jsonify({
         "message": "Admin access granted!"
     }), 200
-@app.route("/protected", methods=["GET"])
-@jwt_required()
-def protected():
-    current_user_id = get_jwt_identity()
 
-    return jsonify({
-        "message": "You are authorized!",
-        "user_id": current_user_id
-    }), 200
 
+# ADMIN: VIEW ALL NGOs
+@app.route("/admin/ngos", methods=["GET"])
+@role_required("ADMIN")
+def get_all_ngos():
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                n.ngo_id,
+                n.ngo_name,
+                n.registration_number,
+                n.address,
+                n.city,
+                n.verification_status,
+                u.name,
+                u.email,
+                u.phone
+            FROM ngos n
+            JOIN users u ON n.user_id = u.user_id
+            ORDER BY n.ngo_id DESC
+        """)
+
+        ngos = cursor.fetchall()
+
+        return jsonify({"ngos": ngos}), 200
+
+    except Exception as e:
+        print("Get all NGOs error:", e)
+        return jsonify({"error": "Unable to retrieve NGOs"}), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+# ADMIN: VIEW ALL USERS API
+@app.route("/admin/users", methods=["GET"])
+@role_required("ADMIN")
+def get_all_users():
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+    SELECT
+        user_id,
+        name,
+        email,
+        phone,
+        role,
+        CREATEED_AT
+    FROM users ORDER BY CREATEED_AT DESC""")
+        users = cursor.fetchall()
+
+        return jsonify({
+            "message": "Users retrieved successfully!",
+            "total_users": len(users),
+            "users": users
+        }), 200
+
+    except Exception as e:
+        print("Get all users error:", e)
+
+        return jsonify({
+            "error": "Unable to retrieve users"
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+
+
+
+# ADMIN: APPROVE OR REJECT NGO
+@app.route("/admin/ngos/<int:ngo_id>", methods=["PUT"])
+@role_required("ADMIN")
+def update_ngo_verification(ngo_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Please provide verification status"}), 400
+
+    status = data.get("verification_status")
+
+    if status not in ["Verified", "Rejected"]:
+        return jsonify({
+            "error": "Status must be Verified or Rejected"
+        }), 400
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            UPDATE ngos
+            SET verification_status = %s
+            WHERE ngo_id = %s
+        """, (status, ngo_id))
+
+        connection.commit()
+
+        return jsonify({
+            "message": f"NGO verification status updated to {status}"
+        }), 200
+
+    except Exception as e:
+        if connection:
+            connection.rollback()
+
+        print("NGO verification error:", e)
+        return jsonify({"error": "Unable to update NGO verification"}), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
 # CREATE FOOD LISTING API
 @app.route("/food-listings", methods=["POST"])
 @role_required("RESTAURANT")
@@ -302,8 +430,11 @@ def create_food_listing():
         "quantity",
         "unit",
         "expiry_time",
-        "pickup_address"
-    ]
+        "pickup_address"]
+    def update_ngo_verification(ngo_id):
+        for field in required_fields:
+            if data.get(field) is None or data.get(field) == "":
+                return jsonify({"error": f"{field} is required"}), 400
 
     for field in required_fields:
         if data.get(field) is None or data.get(field) == "":
@@ -429,10 +560,10 @@ def get_food_listings():
                 preparation_time,
                 expiry_time,
                 pickup_address,
-                created_at
+                CREATEED_AT
             FROM food_listings
             WHERE food_status = 'Available'
-            ORDER BY created_at DESC
+            ORDER BY CREATEED_AT DESC
         """
 
         cursor.execute(sql)
@@ -483,12 +614,12 @@ def get_restaurant_food_listings():
                 f.expiry_time,
                 f.pickup_address,
                 f.food_status,
-                f.created_at
+                f.CREATED_AT
             FROM food_listings f
             JOIN restaurants r
                 ON f.restaurant_id = r.restaurant_id
             WHERE r.user_id = %s
-            ORDER BY f.created_at DESC
+            ORDER BY f.CREATED_AT DESC
         """
 
         cursor.execute(sql, (current_user_id,))
@@ -1038,4 +1169,4 @@ def update_donation_request(request_id):
         connection.close()
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=True)

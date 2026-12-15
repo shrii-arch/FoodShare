@@ -17,7 +17,7 @@ FoodShare is a platform that connects restaurants with NGOs to reduce food wasta
 
 ## 2. API Implementation Status
 
-This document distinguishes between APIs already present in the backend code and planned APIs that are not yet implemented.
+This document distinguishes between APIs already implemented in the backend and APIs that are still planned.
 
 ### Completed API Routes (Present in app.py)
 
@@ -32,21 +32,27 @@ This document distinguishes between APIs already present in the backend code and
 | `/restaurant-only` | GET | Restaurant role test |
 | `/ngo-only` | GET | NGO role test |
 | `/admin-only` | GET | Admin role test |
+| `/food-listings` | POST | Create food listing |
+| `/food-listings` | GET | NGO views available food |
+| `/restaurant/food-listings` | GET | Restaurant views its listings |
+| `/food-listings/<food_id>` | PUT | Update food listing |
+| `/food-listings/<food_id>` | DELETE | Delete food listing |
+| `/donation-requests` | POST | NGO creates donation request |
+| `/ngo/donation-requests` | GET | NGO views its requests |
+| `/ngo/donation-requests/<request_id>` | PUT | NGO cancels a request |
+| `/restaurant/donation-requests` | GET | Restaurant views received requests |
+| `/restaurant/donation-requests/<request_id>` | PUT | Restaurant accepts or rejects requests |
 
 **Note:** Presence in the code does not automatically mean an endpoint has passed testing.
 
 ### Planned APIs (Not Yet Implemented)
 
-- Restaurant food listing management (add, view, update and delete).
-- NGO food browsing and searching.
-- NGO donation requests.
-- Restaurant acceptance and rejection of donation requests.
+- NGO food searching and filtering.
 - Admin NGO verification.
 - Admin user management.
-- Donation status tracking.
-- Role-based authorization on actual feature APIs.
+- Donation pickup and completion status tracking.
+- Donation status history.
 - Complete API testing.
----
 
 ## 3. User Registration APIs
 
@@ -331,57 +337,414 @@ Welcome to FoodShare Backend!
   "message": "Admin access granted!"
 }
 ```
+## 7. Food Listing APIs
+
+Food listing APIs allow restaurants to add, view, update and delete food listings. NGOs can view available food listings.
+
+All these APIs use JWT authentication and role-based authorization.
+
+### 7.1 Create Food Listing
+
+- **Endpoint:** `/food-listings`
+- **Method:** POST
+- **Authentication:** JWT required.
+- **Allowed role:** RESTAURANT.
+- **Purpose:** Allows a restaurant to add a new food listing.
+
+**Request Body (JSON):**
+
+```json
+{
+  "food_name": "Vegetable Fried Rice",
+  "food_description": "Freshly prepared vegetable fried rice",
+  "food_category": "Cooked Food",
+  "quantity": 10,
+  "unit": "plates",
+  "preparation_time": "2026-12-12 16:00:00",
+  "expiry_time": "2026-12-13 20:00:00",
+  "pickup_address": "Kolkata"
+}
+```
+
+**Required fields:**
+- food_name
+- quantity
+- unit
+- expiry_time
+- pickup_address
+
+**Optional fields:**
+- food_description
+- food_category
+- preparation_time
+
+**Success Response (201 Created):**
+
+```json
+{
+  "message": "Food listing created successfully!",
+  "food_id": 1
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 400 | Missing or invalid food details |
+| 403 | User does not have restaurant access |
+| 404 | Restaurant profile not found |
+| 500 | Unable to create food listing |
+
+### 7.2 View Available Food Listings
+
+- **Endpoint:** `/food-listings`
+- **Method:** GET
+- **Authentication:** JWT required.
+- **Allowed role:** NGO.
+- **Purpose:** Allows NGOs to view all available food listings.
+
+**Success Response (200 OK):**
+
+```json
+{
+  "message": "Available food listings retrieved successfully!",
+  "total_listings": 1,
+  "food_listings": [
+    {
+      "food_id": 1,
+      "restaurant_id": 1,
+      "food_name": "Vegetable Fried Rice",
+      "food_description": "Freshly prepared vegetable fried rice",
+      "food_category": "Cooked Food",
+      "quantity": 10,
+      "unit": "plates",
+      "preparation_time": "2026-12-12 16:00:00",
+      "expiry_time": "2026-12-13 20:00:00",
+      "pickup_address": "Kolkata",
+      "created_at": "2026-12-12 16:30:00"
+    }
+  ]
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have NGO access |
+| 500 | Unable to retrieve food listings |
+
+### 7.3 View Restaurant's Own Food Listings
+
+- **Endpoint:** `/restaurant/food-listings`
+- **Method:** GET
+- **Authentication:** JWT required.
+- **Allowed role:** RESTAURANT.
+- **Purpose:** Allows restaurants to view their own food listings.
+
+**Success Response (200 OK):**
+
+```json
+{
+  "message": "Restaurant food listings retrieved successfully!",
+  "total_listings": 1,
+  "food_listings": [
+    {
+      "food_id": 1,
+      "food_name": "Vegetable Fried Rice",
+      "food_description": "Freshly prepared vegetable fried rice",
+      "food_category": "Cooked Food",
+      "quantity": 10,
+      "unit": "plates",
+      "preparation_time": "2026-12-12 16:00:00",
+      "expiry_time": "2026-12-13 20:00:00",
+      "pickup_address": "Kolkata",
+      "food_status": "Available",
+      "created_at": "2026-12-12 16:30:00"
+    }
+  ]
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have restaurant access |
+| 500
 
 **Note:** These are testing endpoints. Actual role-restricted FoodShare feature APIs are still pending.
 ---
+## 8. Donation Request APIs
 
-## 7. Frontend Integration Status
+Donation request APIs allow verified NGOs to request available food from restaurants. Restaurants can view incoming requests and accept or reject them.
 
-### 7.1 APIs Currently Available
+All these APIs require JWT authentication and role-based authorization.
 
-The frontend developer can refer to these existing backend endpoints:
+### 8.1 Create Donation Request
 
-| Feature | Endpoint | Status |
-|---|---|---|
-| Restaurant Registration | POST `/register/restaurant` | Implemented |
-| NGO Registration | POST `/register/ngo` | Implemented |
-| User Login | POST `/login` | Implemented |
-| JWT Authentication | GET `/protected` | Implemented |
-| Backend Connectivity | GET `/` | Implemented |
-| Database Connectivity | GET `/test-db` | Implemented |
+- **Endpoint:** `/donation-requests`
+- **Method:** POST
+- **Authentication:** JWT required.
+- **Allowed role:** NGO.
+- **Purpose:** Allows a verified NGO to request food from a restaurant.
 
-The three role-testing APIs are available for testing authentication and authorization.
+**Request Body (JSON):**
 
-### 7.2 Features Awaiting Backend Development
+```json
+{
+  "food_id": 1,
+  "requested_quantity": 2,
+  "request_message": "Requesting food for our community"
+}
+```
 
-The following frontend features cannot yet be connected to actual backend functionality:
+**Required fields:**
+- food_id
+- requested_quantity
 
-1. Restaurant food listing management.
-2. NGO food browsing and searching.
-3. Donation request submission.
-4. Restaurant request acceptance and rejection.
-5. Admin NGO verification.
-6. Admin user management.
-7. Donation status tracking.
+**Optional field:**
+- request_message
 
-### 7.3 Important Integration Instructions
+**Success Response (201 Created):**
 
-- Use the local backend URL: `http://127.0.0.1:5000`.
-- Send JSON data using the `Content-Type: application/json` header.
-- Use the JWT Bearer token for protected endpoints.
-- Use the exact endpoint paths and request field names documented above.
-- Do not assume planned APIs are available until backend development and testing are completed.
+```json
+{
+  "message": "Donation request created successfully!",
+  "request_id": 1,
+  "food_id": 1,
+  "requested_quantity": 2.0,
+  "request_status": "Pending"
+}
+```
 
-### 7.4 Documentation Status
+**Possible Error Responses:**
 
-This is the initial backend API documentation based on the existing Flask code.
+| Status Code | Meaning |
+|---|---|
+| 400 | Missing or invalid request details, or requested quantity exceeds available quantity |
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have NGO access or NGO is not verified |
+| 404 | Food listing unavailable or NGO profile not found |
+| 500 | Unable to create donation request |
 
-It will be updated as new feature APIs are developed and tested.
-### 7.5 Testing Disclaimer
+### 8.2 View NGO Donation Requests
 
-The API routes listed in this document are present in the current
-Flask application. Their inclusion does not mean that every possible
-request and response has been independently tested.
+- **Endpoint:** `/ngo/donation-requests`
+- **Method:** GET
+- **Authentication:** JWT required.
+- **Allowed role:** NGO.
+- **Purpose:** Allows an NGO to view its own donation requests.
 
-The frontend developer should coordinate with the backend developer
-before integrating new or planned features.
+**Success Response (200 OK):**
+
+```json
+{
+  "requests": [
+    {
+      "request_id": 1,
+      "food_id": 1,
+      "food_name": "Vegetable Fried Rice",
+      "requested_quantity": 2.0,
+      "request_message": "Requesting food for our community",
+      "request_status": "Pending",
+      "requested_at": "2026-12-12 18:47:00"
+    }
+  ]
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have NGO access |
+| 404 | NGO profile not found |
+| 500 | Unable to retrieve requests |
+
+### 8.3 Cancel NGO Donation Request
+
+- **Endpoint:** `/ngo/donation-requests/<request_id>`
+- **Method:** PUT
+- **Authentication:** JWT required.
+- **Allowed role:** NGO.
+- **Purpose:** Allows an NGO to cancel its own pending donation request.
+
+**Request Body:** Not required.
+
+**Success Response (200 OK):**
+
+```json
+{
+  "message": "Donation request cancelled successfully"
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have NGO access |
+| 404 | Request or NGO profile not found |
+| 400 | Only pending requests can be cancelled |
+| 500 | Server error |
+
+### 8.4 View Restaurant Donation Requests
+
+- **Endpoint:** `/restaurant/donation-requests`
+- **Method:** GET
+- **Authentication:** JWT required.
+- **Allowed role:** RESTAURANT.
+- **Purpose:** Allows restaurants to view donation requests received for their food listings.
+
+**Success Response (200 OK):**
+
+```json
+{
+  "requests": [
+    {
+      "request_id": 1,
+      "food_id": 1,
+      "food_name": "Vegetable Fried Rice",
+      "ngo_name": "Test NGO",
+      "requested_quantity": 2.0,
+      "request_message": "Requesting food for our community",
+      "request_status": "Pending",
+      "requested_at": "2026-12-12 18:47:00"
+    }
+  ]
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have restaurant access |
+| 404 | Restaurant profile not found |
+| 500 | Unable to retrieve requests |
+
+### 8.5 Accept or Reject Donation Request
+
+- **Endpoint:** `/restaurant/donation-requests/<request_id>`
+- **Method:** PUT
+- **Authentication:** JWT required.
+- **Allowed role:** RESTAURANT.
+- **Purpose:** Allows a restaurant to accept or reject a pending donation request for its own food listing.
+
+**Request Body (JSON):**
+
+To accept:
+
+```json
+{
+  "status": "Accepted"
+}
+```
+
+To reject:
+
+```json
+{
+  "status": "Rejected"
+}
+```
+
+**Success Response (200 OK):**
+
+For acceptance:
+
+```json
+{
+  "message": "Donation request accepted successfully"
+}
+```
+
+For rejection:
+
+```json
+{
+  "message": "Donation request rejected successfully"
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 400 | Invalid status, request is not pending, food unavailable or insufficient quantity |
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have restaurant access |
+| 404 | Request or restaurant profile not found |
+| 500 | Server error |
+
+### Important Business Rules
+
+- Only verified NGOs can create donation requests.
+- NGOs can view and cancel only their own requests.
+- Only pending requests can be cancelled.
+- Restaurants can view requests related to their own food listings.
+- Restaurants can accept or reject only pending requests.
+- When a request is accepted, the food listing status changes to `Reserved`.
+- When a request is accepted, a corresponding record is created in the `donations` table.
+- Rejected requests do not create donation records.
+- The request status can be `Pending`, `Accepted`, `Rejected` or `Cancelled`.
+
+## 9. Frontend Integration Status
+
+### 9.1 Currently Available Backend Features
+
+The following backend features are implemented:
+
+- User registration for Restaurants and NGOs.
+- User login and JWT authentication.
+- Role-based authorization on actual APIs.
+- Restaurant food listing creation, viewing, updating and deletion.
+- NGO access to available food listings.
+- NGO donation request submission and viewing.
+- NGO cancellation of pending donation requests.
+- Restaurant viewing of donation requests.
+- Restaurant acceptance or rejection of donation requests.
+- Food status update to Reserved when a donation request is accepted.
+- Donation record creation after acceptance.
+
+### 9.2 Pending Backend Features
+
+The following features are yet to be implemented:
+
+- NGO food searching and filtering.
+- Admin NGO verification APIs.
+- Admin user management.
+- Donation pickup and completion status tracking.
+- Donation status history APIs.
+- Complete testing of all API scenarios.
+
+### 9.3 Frontend Integration Requirements
+
+The frontend can communicate with the backend using the following local development URL:
+
+`http://127.0.0.1:5000`
+
+For protected APIs, the frontend must:
+
+1. Send the JWT access token in the Authorization header.
+2. Use the format `Bearer <access_token>`.
+3. Send JSON data with the appropriate `Content-Type: application/json` header.
+4. Use the correct API endpoint and HTTP method.
+5. Handle success and error responses appropriately.
+
+### 9.4 Current Development Status
+
+The backend has implemented the core authentication, food listing and donation request workflows.
+
+Role-based authorization is applied to the actual food listing and donation request APIs, restricting access according to the logged-in user's role.
+
+The frontend can now integrate with the implemented APIs. Features listed under pending backend features should not be treated as available until their APIs are developed and tested.
+
+**Note:** The presence of an API does not necessarily mean every possible scenario has been tested. Further integration testing is required.

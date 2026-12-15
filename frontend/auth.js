@@ -38,6 +38,8 @@ function setMode(mode) {
     currentMode = mode;
 
     const isRegister = mode === "register";
+    const isDonor = userRole.value === "donor";
+    const isNGO = userRole.value === "ngo";
 
     loginMode.classList.toggle("active", !isRegister);
     registerMode.classList.toggle("active", isRegister);
@@ -54,6 +56,21 @@ function setMode(mode) {
     phoneGroup.classList.toggle("hidden", !isRegister);
     confirmGroup.classList.toggle("hidden", !isRegister);
 
+    // Show address and city during registration
+    addressGroup.classList.toggle("hidden", !isRegister);
+    cityGroup.classList.toggle("hidden", !isRegister);
+
+    // Show the correct organisation field
+    restaurantGroup.classList.toggle(
+        "hidden",
+        !(isRegister && isDonor)
+    );
+
+    organisationGroup.classList.toggle(
+        "hidden",
+        !(isRegister && isNGO)
+    );
+
     forgotPassword.classList.toggle("hidden", isRegister);
 
     updateOrganisationField();
@@ -66,22 +83,18 @@ function setMode(mode) {
     document.getElementById("phone").required = isRegister;
     document.getElementById("confirm-password").required = isRegister;
 
+    document.getElementById("address").required = isRegister;
+    document.getElementById("city").required = isRegister;
+
+    document.getElementById("restaurant-name").required =
+        isRegister && isDonor;
+
     document.getElementById("organisation-name").required =
-        isRegister && userRole.value === "ngo";
+        isRegister && isNGO;
 
     formMessage.textContent = "";
     formMessage.className = "form-message";
 }
-
-
-loginMode.addEventListener("click", () => {
-    setMode("login");
-});
-
-registerMode.addEventListener("click", () => {
-    setMode("register");
-});
-
 
 // ======================================
 // 3. ROLE SELECTION

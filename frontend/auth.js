@@ -217,28 +217,76 @@ authForm.addEventListener("submit", async function(event) {
 
     submitBtn.setAttribute("aria-busy", "true");
 
-    try {
+    
+try {
 
-        // Temporary demo delay until backend integration
-        await new Promise(resolve => setTimeout(resolve, 800));
+    // Registration integration will be done separately
+    if (currentMode === "register") {
 
         showMessage(
-            currentMode === "register"
-                ? "Form validated! Backend integration is pending."
-                : "Form validated! Backend integration is pending.",
+            "Registration integration is our next step.",
             "success"
         );
 
-    } finally {
+    } else {
 
-        // Restore button
-        isSubmitting = false;
+        // Send login details to Flask
+        const response = await fetch(`${API_BASE_URL}/login`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
+        });
 
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
+        const data = await response.json();
 
-        submitBtn.removeAttribute("aria-busy");
+        // Handle login errors
+        if (!response.ok) {
+            showMessage(
+                data.message || "Login failed. Please check your credentials.",
+                "error"
+            );
+            return;
+        }
+
+        // Check whether the backend returned a token
+        if (!data.access_token) {
+            showMessage("Login response did not contain an access token.", "error");
+            return;
+        }
+
+        // Save login information for this browser session
+        sessionStorage.setItem("access_token", data.access_token);
+        sessionStorage.setItem("user", JSON.stringify(data.user));
+
+        showMessage(
+            "Login successful! You are now authenticated.",
+            "success"
+        );
     }
+
+} catch (error) {
+
+    console.error("Authentication error:", error);
+
+    showMessage(
+        "Unable to connect to the server. Please try again.",
+        "error"
+    );
+
+} finally {
+
+    isSubmitting = false;
+
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalText;
+
+    submitBtn.removeAttribute("aria-busy");
+}
 
 });
 

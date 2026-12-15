@@ -22,6 +22,9 @@ const submitBtn = document.getElementById("submit-btn");
 const formMessage = document.getElementById("form-message");
 
 const userRole = document.getElementById("user-role");
+const restaurantGroup = document.getElementById("restaurant-group");
+const addressGroup = document.getElementById("address-group");
+const cityGroup = document.getElementById("city-group");
 
 let currentMode = "login";
 

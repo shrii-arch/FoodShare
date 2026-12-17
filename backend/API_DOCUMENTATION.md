@@ -42,14 +42,14 @@ This document distinguishes between APIs already implemented in the backend and 
 | `/ngo/donation-requests/<request_id>` | PUT | NGO cancels a request |
 | `/restaurant/donation-requests` | GET | Restaurant views received requests |
 | `/restaurant/donation-requests/<request_id>` | PUT | Restaurant accepts or rejects requests |
-
+| `/admin/users` | GET | Admin views all users |
+| `/admin/users/<user_id>` | PUT | Admin updates user details |
+| `/admin/ngos` | GET | Admin views all NGOs |
+| `/admin/ngos/<ngo_id>` | PUT | Admin updates NGO verification status |
 **Note:** Presence in the code does not automatically mean an endpoint has passed testing.
 
 ### Planned APIs (Not Yet Implemented)
 
-- NGO food searching and filtering.
-- Admin NGO verification.
-- Admin user management.
 - Donation pickup and completion status tracking.
 - Donation status history.
 - Complete API testing.
@@ -403,6 +403,19 @@ All these APIs use JWT authentication and role-based authorization.
 - **Authentication:** JWT required.
 - **Allowed role:** NGO.
 - **Purpose:** Allows NGOs to view all available food listings.
+**Optional Query Parameters:**
+
+| Parameter | Purpose | Example |
+|---|---|---|
+| `search` | Search by food name | `?search=rice` |
+| `category` | Filter by food category | `?category=Cooked%20Food` |
+| `location` | Filter by pickup location | `?location=Kolkata` |
+
+Multiple filters can be combined:
+
+`/food-listings?search=rice&category=Cooked%20Food&location=Kolkata`
+
+All parameters are optional. If no parameter is provided, all available food listings are returned.
 
 **Success Response (200 OK):**
 
@@ -474,9 +487,8 @@ All these APIs use JWT authentication and role-based authorization.
 |---|---|
 | 401 | Missing, invalid or expired JWT |
 | 403 | User does not have restaurant access |
-| 500
+| 500 | Unable to retrieve food listings |
 
-**Note:** These are testing endpoints. Actual role-restricted FoodShare feature APIs are still pending.
 ---
 ## 8. Donation Request APIs
 
@@ -696,9 +708,86 @@ For rejection:
 - Rejected requests do not create donation records.
 - The request status can be `Pending`, `Accepted`, `Rejected` or `Cancelled`.
 
-## 9. Frontend Integration Status
+## 9. Admin APIs
 
-### 9.1 Currently Available Backend Features
+Admin APIs allow administrators to manage NGO verification and user information.
+
+All admin APIs require JWT authentication and ADMIN role authorization.
+
+### 9.1 View All Users
+
+- **Endpoint:** `/admin/users`
+- **Method:** GET
+- **Authentication:** JWT required.
+- **Allowed role:** ADMIN.
+- **Purpose:** Allows administrators to view registered users.
+
+### 9.2 Update User Details
+
+- **Endpoint:** `/admin/users/<user_id>`
+- **Method:** PUT
+- **Authentication:** JWT required.
+- **Allowed role:** ADMIN.
+- **Purpose:** Allows administrators to update a user's name, email and phone number.
+
+**Request Body (JSON):**
+
+```json
+{
+    "name": "Test Admin Updated",
+    "phone": "9876543210"
+}
+```
+
+**Success Response (200 OK):**
+
+```json
+{
+    "message": "User updated successfully!",
+    "user_id": 5
+}
+```
+
+**Possible Error Responses:**
+
+| Status Code | Meaning |
+|---|---|
+| 400 | Missing or invalid user details |
+| 401 | Missing, invalid or expired JWT |
+| 403 | User does not have ADMIN access |
+| 404 | User not found |
+| 409 | Email already exists |
+| 500 | Unable to update user |
+
+**Important Notes:**
+- Admins can update name, email and phone.
+- User role and password cannot be changed through this API.
+- Password hashes are not returned.
+
+### 9.3 Admin NGO Management
+
+- **Endpoint:** `/admin/ngos`
+- **Method:** GET
+- **Authentication:** JWT required.
+- **Allowed role:** ADMIN.
+- **Purpose:** Allows administrators to view NGO records.
+
+- **Endpoint:** `/admin/ngos/<ngo_id>`
+- **Method:** PUT
+- **Authentication:** JWT required.
+- **Allowed role:** ADMIN.
+- **Purpose:** Allows administrators to update NGO verification details.
+**Testing Status:**
+- GET `/admin/ngos` — Tested successfully (200 OK).
+- PUT `/admin/ngos/<ngo_id>` — Tested successfully (200 OK).
+
+---
+
+## 10. Frontend Integration Status
+
+
+
+### 10.1 Currently Available Backend Features
 
 The following backend features are implemented:
 
@@ -707,6 +796,7 @@ The following backend features are implemented:
 - Role-based authorization on actual APIs.
 - Restaurant food listing creation, viewing, updating and deletion.
 - NGO access to available food listings.
+- NGO food searching and filtering by food name, category and pickup location.
 - NGO donation request submission and viewing.
 - NGO cancellation of pending donation requests.
 - Restaurant viewing of donation requests.
@@ -714,18 +804,15 @@ The following backend features are implemented:
 - Food status update to Reserved when a donation request is accepted.
 - Donation record creation after acceptance.
 
-### 9.2 Pending Backend Features
+### 10.2 Pending Backend Features
 
 The following features are yet to be implemented:
 
-- NGO food searching and filtering.
-- Admin NGO verification APIs.
-- Admin user management.
 - Donation pickup and completion status tracking.
 - Donation status history APIs.
 - Complete testing of all API scenarios.
 
-### 9.3 Frontend Integration Requirements
+### 10.3 Frontend Integration Requirements
 
 The frontend can communicate with the backend using the following local development URL:
 
@@ -739,7 +826,7 @@ For protected APIs, the frontend must:
 4. Use the correct API endpoint and HTTP method.
 5. Handle success and error responses appropriately.
 
-### 9.4 Current Development Status
+### 10.4 Current Development Status
 
 The backend has implemented the core authentication, food listing and donation request workflows.
 

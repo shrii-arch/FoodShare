@@ -341,8 +341,8 @@ def get_all_users():
         email,
         phone,
         role,
-        CREATEED_AT
-    FROM users ORDER BY CREATEED_AT DESC""")
+        created_at
+    FROM users ORDER BY created_at DESC""")
         users = cursor.fetchall()
 
         return jsonify({
@@ -415,6 +415,98 @@ def update_ngo_verification(ngo_id):
             cursor.close()
         if connection:
             connection.close()
+
+# ADMIN: UPDATE USER API
+@app.route("/admin/users/<int:user_id>", methods=["PUT"])
+@role_required("ADMIN")
+def update_user(user_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or not data:
+        return jsonify({"error": "Please provide user details"}), 400
+
+    allowed_fields = ["name", "email", "phone"]
+
+    for field in data:
+        if field not in allowed_fields:
+            return jsonify({"error": f"Invalid field: {field}"}), 400
+
+    for field in ["name", "email"]:
+        if field in data:
+            if not isinstance(data[field], str) or not data[field].strip():
+                return jsonify({"error": f"{field} cannot be empty"}), 400
+
+    if "email" in data:
+        data["email"] = data["email"].strip().lower()
+
+        if "@" not in data["email"]:
+            return jsonify({"error": "Please enter a valid email"}), 400
+
+    if "name" in data:
+        data["name"] = data["name"].strip()
+
+    db = None
+    cursor = None
+
+    try:
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute(
+            "SELECT user_id FROM users WHERE user_id = %s",
+            (user_id,)
+        )
+
+        user = cursor.fetchone()
+
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+
+        updates = []
+        values = []
+
+        for field, value in data.items():
+            updates.append(f"{field} = %s")
+            values.append(value)
+
+        values.append(user_id)
+
+        sql = f"""
+            UPDATE users
+            SET {', '.join(updates)}
+            WHERE user_id = %s
+        """
+
+        cursor.execute(sql, tuple(values))
+        db.commit()
+
+        return jsonify({
+            "message": "User updated successfully!",
+            "user_id": user_id
+        }), 200
+
+    except mysql.connector.IntegrityError:
+        if db:
+            db.rollback()
+
+        return jsonify({"error": "Email already exists"}), 409
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Update user error:", e)
+
+        return jsonify({"error": "Unable to update user"}), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+
 # CREATE FOOD LISTING API
 @app.route("/food-listings", methods=["POST"])
 @role_required("RESTAURANT")
@@ -540,6 +632,10 @@ def create_food_listing():
 @app.route("/food-listings", methods=["GET"])
 @role_required("NGO")
 def get_food_listings():
+    search = request.args.get("search", "").strip()
+    category = request.args.get("category", "").strip()
+    location = request.args.get("location", "").strip()
+    
 
     db = None
     cursor = None
@@ -547,7 +643,6 @@ def get_food_listings():
     try:
         db = get_db_connection()
         cursor = db.cursor(dictionary=True)
-
         sql = """
             SELECT
                 food_id,
@@ -560,13 +655,28 @@ def get_food_listings():
                 preparation_time,
                 expiry_time,
                 pickup_address,
-                CREATEED_AT
+                created_at
             FROM food_listings
             WHERE food_status = 'Available'
-            ORDER BY CREATEED_AT DESC
         """
 
-        cursor.execute(sql)
+        params = []
+
+        if search:
+            sql += " AND food_name LIKE %s"
+            params.append(f"%{search}%")
+
+        if category:
+            sql += " AND food_category = %s"
+            params.append(category)
+
+        if location:
+            sql += " AND pickup_address LIKE %s"
+            params.append(f"%{location}%")
+
+        sql += " ORDER BY created_at DESC"
+
+        cursor.execute(sql, tuple(params))
         listings = cursor.fetchall()
 
         return jsonify({
@@ -1158,6 +1268,99 @@ def update_donation_request(request_id):
 
         return jsonify({
             "message": f"Donation request {new_status.lower()} successfully"
+        }), 200
+
+    except Exception as e:
+        connection.rollback()
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/ngo/donations/<int:request_id>/status", methods=["PUT"])
+@role_required("NGO")
+def update_donation_status(request_id):
+    current_user_id = get_jwt_identity()
+    data = request.get_json()
+
+    allowed_statuses = ["Picked Up", "Completed"]
+
+    if not isinstance(data, dict) or data.get("status") not in allowed_statuses:
+        return jsonify({
+            "error": "Status must be Picked Up or Completed"
+        }), 400
+
+    new_status = data["status"]
+    remarks = data.get("remarks")
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute(
+            "SELECT ngo_id FROM ngos WHERE user_id = %s",
+            (current_user_id,)
+        )
+        ngo = cursor.fetchone()
+
+        if not ngo:
+            return jsonify({"error": "NGO profile not found"}), 404
+
+        cursor.execute("""
+            SELECT d.donation_id, d.pickup_status
+            FROM donations d
+            JOIN donation_requests dr ON d.request_id = dr.request_id
+            WHERE dr.request_id = %s
+              AND dr.ngo_id = %s
+              AND dr.request_status = 'Accepted'
+            FOR UPDATE
+        """, (request_id, ngo["ngo_id"]))
+
+        donation = cursor.fetchone()
+
+        if not donation:
+            return jsonify({"error": "Accepted donation not found"}), 404
+
+        current_status = donation["pickup_status"]
+
+        if new_status == "Picked Up" and current_status != "Pending":
+            return jsonify({"error": "Only pending donations can be marked as picked up"}), 400
+
+        if new_status == "Completed" and current_status != "Picked Up":
+            return jsonify({"error": "Donation must be picked up before completion"}), 400
+
+        if new_status == "Picked Up":
+            cursor.execute("""
+                UPDATE donations
+                SET pickup_status = 'Picked Up',
+                    pickup_time = NOW(),
+                    remarks = %s
+                WHERE donation_id = %s
+            """, (remarks, donation["donation_id"]))
+
+        else:
+            cursor.execute("""
+                UPDATE donations
+                SET pickup_status = 'Completed',
+                    completion_time = NOW(),
+                    remarks = %s
+                WHERE donation_id = %s
+            """, (remarks, donation["donation_id"]))
+
+            cursor.execute("""
+                UPDATE food_listings
+                SET food_status = 'Donated'
+                WHERE food_id = (
+                    SELECT food_id
+                    FROM donation_requests
+                    WHERE request_id = %s
+                )
+            """, (request_id,))
+
+        connection.commit()
+
+        return jsonify({
+            "message": f"Donation marked as {new_status} successfully"
         }), 200
 
     except Exception as e:

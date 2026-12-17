@@ -47,7 +47,9 @@ if (!data.food_listings || data.food_listings.length === 0) {
 }
 
 data.food_listings.forEach(food => {
+    console.log("Food item details:", food);
     const foodCard = document.createElement("div");
+    foodCard.className = "food-card";
 
     foodCard.innerHTML = `
         <h3>${food.food_name}</h3>

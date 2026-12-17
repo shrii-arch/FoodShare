@@ -22,6 +22,41 @@
         <h2>My Food Listings</h2>
 
         <button id="add-food-btn">+ Add Food Listing</button>
+        <div id="food-form-container" class="hidden">
+
+    <h3>Add New Food Listing</h3>
+
+    <form id="food-listing-form">
+
+        <label>Food Name</label>
+        <input type="text" id="food-name" required>
+
+        <label>Description</label>
+        <textarea id="food-description"></textarea>
+
+        <label>Category</label>
+        <input type="text" id="food-category" required>
+
+        <label>Quantity</label>
+        <input type="number" id="food-quantity" min="1" required>
+
+        <label>Unit</label>
+        <input type="text" id="food-unit" placeholder="plates, kg, packets" required>
+
+        <label>Preparation Time</label>
+        <input type="datetime-local" id="preparation-time">
+
+        <label>Expiry Time</label>
+        <input type="datetime-local" id="expiry-time" required>
+
+        <label>Pickup Address</label>
+        <textarea id="pickup-address" required></textarea>
+
+        <button type="submit">Submit Food Listing</button>
+        <button type="button" id="cancel-food-btn">Cancel</button>
+
+    </form>
+</div>
 
         <div id="food-listings-container">
             <p>Loading your food listings...</p>

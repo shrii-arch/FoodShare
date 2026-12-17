@@ -76,3 +76,58 @@ document.getElementById("logout-btn").addEventListener("click", () => {
 
     window.location.href = "auth.html";
 });
+// Show food listing form
+document.getElementById("add-food-btn").addEventListener("click", () => {
+    document.getElementById("food-form-container").classList.remove("hidden");
+});
+
+// Hide food listing form
+document.getElementById("cancel-food-btn").addEventListener("click", () => {
+    document.getElementById("food-form-container").classList.add("hidden");
+});
+// Submit new food listing
+document.getElementById("food-listing-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const foodData = {
+        food_name: document.getElementById("food-name").value.trim(),
+        food_description: document.getElementById("food-description").value.trim(),
+        food_category: document.getElementById("food-category").value.trim(),
+        quantity: Number(document.getElementById("food-quantity").value),
+        unit: document.getElementById("food-unit").value.trim(),
+        preparation_time: document.getElementById("preparation-time").value
+            ? document.getElementById("preparation-time").value.replace("T", " ") + ":00"
+            : null,
+        expiry_time: document.getElementById("expiry-time").value.replace("T", " ") + ":00",
+        pickup_address: document.getElementById("pickup-address").value.trim()
+    };
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/food-listings`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(foodData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || "Failed to create food listing.");
+            return;
+        }
+
+        alert("Food listing created successfully!");
+
+        document.getElementById("food-listing-form").reset();
+        document.getElementById("food-form-container").classList.add("hidden");
+
+        loadFoodListings();
+
+    } catch (error) {
+        console.error("Food listing error:", error);
+        alert("Unable to connect to the backend.");
+    }
+});

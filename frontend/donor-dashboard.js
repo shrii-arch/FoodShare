@@ -1,5 +1,5 @@
 
-const API_BASE_URL = "http://10.80.80.132:5000";
+const API_BASE_URL = "http://10.55.22.132:5000";
 // Check whether the user is logged in
 const token = sessionStorage.getItem("access_token");
 const user = JSON.parse(sessionStorage.getItem("user") || "null");
@@ -51,12 +51,21 @@ data.food_listings.forEach(food => {
     const foodCard = document.createElement("div");
     foodCard.className = "food-card";
 
-    foodCard.innerHTML = `
-        <h3>${food.food_name}</h3>
-        <p>Quantity: ${food.quantity} ${food.unit}</p>
-        <p>Pickup Address: ${food.pickup_address}</p>
-        <p>Status: ${food.status}</p>
-    `;
+foodCard.innerHTML = `
+    <h3>${food.food_name}</h3>
+
+    <p>Quantity: ${food.quantity} ${food.unit}</p>
+
+    <p>Pickup Address: ${food.pickup_address}</p>
+
+    <p>Status: ${food.food_status}</p>
+
+    <button
+        class="edit-food-btn"
+        data-food-id="${food.food_id}">
+        Edit
+    </button>
+`;
 
     container.appendChild(foodCard);
 });

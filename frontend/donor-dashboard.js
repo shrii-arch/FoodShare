@@ -1,5 +1,7 @@
 
 const API_BASE_URL = "http://10.55.22.132:5000";
+let editingFoodId = null;
+let currentFoodListings = [];
 // Check whether the user is logged in
 const token = sessionStorage.getItem("access_token");
 const user = JSON.parse(sessionStorage.getItem("user") || "null");
@@ -38,6 +40,7 @@ async function loadFoodListings() {
         }
 
        const container = document.getElementById("food-listings-container");
+       currentFoodListings = data.food_listings || [];
 
 container.innerHTML = "";
 
@@ -140,5 +143,36 @@ document.getElementById("food-listing-form").addEventListener("submit", async (e
     } catch (error) {
         console.error("Food listing error:", error);
         alert("Unable to connect to the backend.");
+    }
+});
+document.getElementById("food-listings-container")
+.addEventListener("click", function(event) {
+
+    if (event.target.classList.contains("edit-food-btn")) {
+
+        const foodId = Number(event.target.dataset.foodId);
+
+        const food = currentFoodListings.find(
+            item => Number(item.food_id) === foodId
+        );
+
+        if (!food) {
+            alert("Food listing not found!");
+            return;
+        }
+
+        editingFoodId = food.food_id;
+
+        document.getElementById("food-name").value = food.food_name;
+        document.getElementById("food-description").value = food.food_description || "";
+        document.getElementById("food-category").value = food.food_category;
+        document.getElementById("food-quantity").value = food.quantity;
+        document.getElementById("food-unit").value = food.unit;
+        document.getElementById("pickup-address").value = food.pickup_address;
+
+        document.getElementById("food-form-container").classList.remove("hidden");
+
+        document.getElementById("food-form-container")
+            .scrollIntoView({ behavior: "smooth" });
     }
 });

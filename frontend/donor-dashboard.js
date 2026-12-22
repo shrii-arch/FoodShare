@@ -76,6 +76,7 @@ foodCard.innerHTML = `
     } catch (error) {
         console.error("Unable to load food listings:", error);
     }
+}
 
 // Load listings when dashboard opens
 if (token && user && user.role === "RESTAURANT") {

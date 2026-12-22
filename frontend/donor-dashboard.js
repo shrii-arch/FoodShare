@@ -21,16 +21,16 @@ if (user && user.role !== "RESTAURANT") {
 async function loadFoodListings() {
 
     try {
-        const response = await fetch(
-            `${API_BASE_URL}/restaurant/food-listings`,
-            {
-                method: "GET",
-                headers: {
-                    "Authorization": `Bearer ${token}`,
-                    "Content-Type": "application/json"
-                }
+    const response = await fetch(
+        `${API_BASE_URL}/restaurant/food-listings`,
+        {
+            method: "GET",
+            headers: {
+                "Authorization": `Bearer ${token}`
             }
-        );
+        }
+    );
+
 
         const data = await response.json();
 
@@ -76,7 +76,6 @@ foodCard.innerHTML = `
     } catch (error) {
         console.error("Unable to load food listings:", error);
     }
-}
 
 // Load listings when dashboard opens
 if (token && user && user.role === "RESTAURANT") {
@@ -92,7 +91,17 @@ document.getElementById("logout-btn").addEventListener("click", () => {
 });
 // Show food listing form
 document.getElementById("add-food-btn").addEventListener("click", () => {
-    document.getElementById("food-form-container").classList.remove("hidden");
+
+    editingFoodId = null;
+
+    document.getElementById("food-listing-form").reset();
+
+    document.querySelector(
+        "#food-listing-form button[type='submit']"
+    ).textContent = "Submit Food Listing";
+
+    document.getElementById("food-form-container")
+        .classList.remove("hidden");
 });
 
 // Hide food listing form
@@ -133,12 +142,23 @@ document.getElementById("food-listing-form").addEventListener("submit", async (e
             return;
         }
 
-        alert("Food listing created successfully!");
+        alert(
+    isEditing
+        ? "Food listing updated successfully!"
+        : "Food listing created successfully!"
+);
 
-        document.getElementById("food-listing-form").reset();
-        document.getElementById("food-form-container").classList.add("hidden");
+document.getElementById("food-listing-form").reset();
 
-        loadFoodListings();
+editingFoodId = null;
+document.querySelector(
+    "#food-listing-form button[type='submit']"
+).textContent = "Submit Food Listing";
+
+document.getElementById("food-form-container")
+    .classList.add("hidden");
+
+loadFoodListings();
 
     } catch (error) {
         console.error("Food listing error:", error);
@@ -162,6 +182,9 @@ document.getElementById("food-listings-container")
         }
 
         editingFoodId = food.food_id;
+        document.querySelector(
+    "#food-listing-form button[type='submit']"
+).textContent = "Update Food Listing";
 
         document.getElementById("food-name").value = food.food_name;
         document.getElementById("food-description").value = food.food_description || "";

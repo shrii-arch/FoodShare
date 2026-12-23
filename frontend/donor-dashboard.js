@@ -1,5 +1,5 @@
 
-const API_BASE_URL = "http://10.55.22.132:5000";
+
 let editingFoodId = null;
 let currentFoodListings = [];
 // Check whether the user is logged in
@@ -21,16 +21,7 @@ if (user && user.role !== "RESTAURANT") {
 async function loadFoodListings() {
 
     try {
-    const response = await fetch(
-        `${API_BASE_URL}/restaurant/food-listings`,
-        {
-            method: "GET",
-            headers: {
-                "Authorization": `Bearer ${token}`
-            }
-        }
-    );
-
+    const data = await FoodShareAPI.getRestaurantListings();
 
         const data = await response.json();
 
@@ -127,14 +118,12 @@ document.getElementById("food-listing-form").addEventListener("submit", async (e
     };
 
     try {
-        const response = await fetch(`${API_BASE_URL}/food-listings`, {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${token}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(foodData)
-        });
+       const result = await response.json();
+
+if (!response.ok) {
+    alert(result.error || "Failed to create food listing.");
+    return;
+}
 
         const result = await response.json();
 
@@ -143,11 +132,7 @@ document.getElementById("food-listing-form").addEventListener("submit", async (e
             return;
         }
 
-        alert(
-    isEditing
-        ? "Food listing updated successfully!"
-        : "Food listing created successfully!"
-);
+        alert("Food listing created successfully!");
 
 document.getElementById("food-listing-form").reset();
 

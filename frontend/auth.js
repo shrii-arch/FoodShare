@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://10.55.22.132:5000";
+
 // ======================================
 // 1. GET HTML ELEMENTS
 // ======================================
@@ -279,12 +279,6 @@ authForm.addEventListener("submit", async function(event) {
 
         if (isRegister) {
 
-            // Select the correct backend registration endpoint
-            const endpoint = isDonor
-                ? "/register/restaurant"
-                : "/register/ngo";
-
-            // Prepare registration data
             const registrationData = {
                 name: name,
                 email: email,
@@ -300,27 +294,10 @@ authForm.addEventListener("submit", async function(event) {
                 registrationData.ngo_name = organisation;
             }
 
-            // Send registration request
-            const response = await fetch(
-                `${API_BASE_URL}${endpoint}`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(registrationData)
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                showMessage(
-                    data.error || data.message || "Registration failed.",
-                    "error"
-                );
-                return;
-            }
+            // Use centralized API
+            const data = isDonor
+                ? await FoodShareAPI.registerRestaurant(registrationData)
+                : await FoodShareAPI.registerNGO(registrationData);
 
             showMessage(
                 data.message || "Registration successful! Please log in.",
@@ -329,35 +306,14 @@ authForm.addEventListener("submit", async function(event) {
 
         } else {
 
-            // Existing login API
-            const response = await fetch(`${API_BASE_URL}/login`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    email: email,
-                    password: password
-                })
+            // Use centralized login API
+            const data = await FoodShareAPI.login({
+                email: email,
+                password: password
             });
 
-            const data = await response.json();
-
-            if (!response.ok) {
-                showMessage(
-                    data.error || data.message ||
-                    "Login failed. Please check your credentials.",
-                    "error"
-                );
-                return;
-            }
-
             if (!data.access_token) {
-                showMessage(
-                    "Login response did not contain an access token.",
-                    "error"
-                );
-                return;
+                throw new Error("Login response did not contain an access token.");
             }
 
             sessionStorage.setItem("access_token", data.access_token);
@@ -367,6 +323,7 @@ authForm.addEventListener("submit", async function(event) {
                 "Login successful! You are now authenticated.",
                 "success"
             );
+
         }
 
     } catch (error) {
@@ -389,6 +346,7 @@ authForm.addEventListener("submit", async function(event) {
     }
 
 });
+
 
 
 

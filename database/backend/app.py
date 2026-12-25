@@ -16,6 +16,7 @@ from datetime import datetime
 load_dotenv()
 
 app = Flask(__name__)
+
 CORS(app, origins=["http://127.0.0.1:5500"])
 
 # JWT Configuration
@@ -333,7 +334,6 @@ def get_all_users():
     try:
         db = get_db_connection()
         cursor = db.cursor(dictionary=True)
-
         cursor.execute("""
     SELECT
         user_id,
@@ -341,8 +341,10 @@ def get_all_users():
         email,
         phone,
         role,
-        created_at
-    FROM users ORDER BY created_at DESC""")
+        CREATEED_AT AS created_at
+    FROM users ORDER BY CREATEED_AT DESC
+""")
+
         users = cursor.fetchall()
 
         return jsonify({
